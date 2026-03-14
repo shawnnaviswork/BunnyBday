@@ -178,14 +178,21 @@ async function speakWithElevenLabs(text, onError) {
       body: JSON.stringify({ text: text.trim(), model_id: "eleven_multilingual_v2" }),
       signal: _voAbortController.signal,
     });
-    if (!res.ok) throw new Error(`Voice-over: ${res.status}`);
+    if (!res.ok) {
+      const errBody = await res.text();
+      console.error("Voice-over API error:", res.status, errBody);
+      throw new Error(`Voice-over: ${res.status}. Check ELEVENLABS_API_KEY in Vercel.`);
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
     audio.onended = () => URL.revokeObjectURL(url);
     await audio.play();
   } catch (e) {
-    if (e.name !== "AbortError") onError?.(e);
+    if (e.name !== "AbortError") {
+      console.error("Voice-over failed:", e);
+      onError?.(e);
+    }
   }
 }
 function stopVoiceOver() {
@@ -478,10 +485,8 @@ function Padlock({ code, validCodes, secretCode, onUnlock }) {
 // ─── Chapter card ─────────────────────────────────────────────────────────────
 function Chapter({ number, text, onContinue, voiceOver }) {
   const [done, setDone] = useState(false);
-  const handleDone = () => {
-    setDone(true);
-    if (voiceOver) speakWithElevenLabs(text);
-  };
+  const handleDone = () => setDone(true);
+  const playChapterVO = () => { if (voiceOver) speakWithElevenLabs(text); };
   return (
     <div style={{ maxWidth: 560, margin: "0 auto", textAlign: "center", animation: "fadeIn .8s ease" }}>
       <div style={{ fontFamily: "'Special Elite',cursive", fontSize: 11, letterSpacing: "0.5em", color: N.gold, marginBottom: 12, textTransform: "uppercase" }}>
@@ -493,7 +498,18 @@ function Chapter({ number, text, onContinue, voiceOver }) {
           <Typewriter text={text} speed={20} onDone={handleDone} />
         </p>
       </div>
-      {done && <GoldBtn onClick={onContinue}>Continue →</GoldBtn>}
+      {done && (
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+          <GoldBtn onClick={onContinue}>Continue →</GoldBtn>
+          {voiceOver && (
+            <button onClick={playChapterVO} style={{
+              background: "none", border: `1px solid ${N.muted}`, color: N.muted,
+              fontFamily: "'Courier Prime',monospace", fontSize: 11, letterSpacing: "0.2em",
+              padding: "10px 20px", cursor: "pointer", borderRadius: 3,
+            }}>🔊 Listen</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -694,9 +710,6 @@ function Piano({ onSolved }) {
 // ─── Finale ───────────────────────────────────────────────────────────────────
 function Finale({ voiceOver }) {
   const finaleText = "Happy Birthday Kelly. You were the mystery all along. — Harlow";
-  useEffect(() => {
-    if (voiceOver) speakWithElevenLabs(finaleText);
-  }, [voiceOver]);
   return (
     <div style={{ textAlign: "center", maxWidth: 520, margin: "0 auto", animation: "fadeIn 1.2s ease" }}>
       <div style={{ fontSize: 40, marginBottom: 20 }}>🎂</div>
@@ -710,7 +723,14 @@ function Finale({ voiceOver }) {
         <p style={{ fontFamily: "'Playfair Display',serif", fontStyle: "italic", fontSize: 16, color: N.cream, lineHeight: 1.9, marginBottom: 24 }}>
           You were the mystery all along.
         </p>
-        <div style={{ fontFamily: "'Courier Prime',monospace", fontSize: 13, color: N.muted, letterSpacing: "0.2em" }}>— Harlow</div>
+        <div style={{ fontFamily: "'Courier Prime',monospace", fontSize: 13, color: N.muted, letterSpacing: "0.2em", marginBottom: 20 }}>— Harlow</div>
+        {voiceOver && (
+          <button onClick={() => speakWithElevenLabs(finaleText)} style={{
+            background: "none", border: `1px solid ${N.gold}`, color: N.gold,
+            fontFamily: "'Courier Prime',monospace", fontSize: 11, letterSpacing: "0.2em",
+            padding: "10px 24px", cursor: "pointer", borderRadius: 3,
+          }}>🔊 Hear message</button>
+        )}
       </div>
     </div>
   );
@@ -760,6 +780,7 @@ export default function App() {
       setAmbientStarted(true);
     }
     stopVoiceOver();
+    if (voiceOver) speakWithElevenLabs(opening); // User gesture unlocks autoplay
     playWhoosh();
     setStage(1);
   };
@@ -770,12 +791,13 @@ export default function App() {
     setStage(s => s + 1);
   };
 
-  const handleOpeningDone = () => {
-    setTwDone(true);
-    if (voiceOver) speakWithElevenLabs(opening);
-  };
+  const handleOpeningDone = () => setTwDone(true);
 
   const opening = `Detective Harlow got a call at midnight. No name. Just a voice.\n\n"Find the song. It's been broken into four pieces and hidden across a single house. Someone deserves to hear it before the night is over."\n\nHarlow grabbed his coat. "Where do I start?"\n\n"The kitchen," the voice said. The line went dead.`;
+
+  const playOpeningVO = () => {
+    if (voiceOver) speakWithElevenLabs(opening);
+  };
 
   return (
     <div style={{
@@ -836,12 +858,21 @@ export default function App() {
               </p>
             </div>
             {twDone && (
-              <button onClick={startGame} style={{
-                background: "none", border: `1px solid ${N.gold}`, color: N.gold,
-                fontFamily: "'Courier Prime',monospace", fontSize: 12, letterSpacing: "0.3em",
-                padding: "10px 36px", cursor: "pointer", borderRadius: 3,
-                animation: "fadeIn .6s ease", textTransform: "uppercase",
-              }}>Begin Investigation →</button>
+              <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap", animation: "fadeIn .6s ease" }}>
+                <button onClick={startGame} style={{
+                  background: "none", border: `1px solid ${N.gold}`, color: N.gold,
+                  fontFamily: "'Courier Prime',monospace", fontSize: 12, letterSpacing: "0.3em",
+                  padding: "10px 36px", cursor: "pointer", borderRadius: 3,
+                  textTransform: "uppercase",
+                }}>Begin Investigation →</button>
+                {voiceOver && (
+                  <button onClick={playOpeningVO} style={{
+                    background: "none", border: `1px solid ${N.muted}`, color: N.muted,
+                    fontFamily: "'Courier Prime',monospace", fontSize: 11, letterSpacing: "0.2em",
+                    padding: "10px 20px", cursor: "pointer", borderRadius: 3,
+                  }}>🔊 Hear opening</button>
+                )}
+              </div>
             )}
           </div>
         )}

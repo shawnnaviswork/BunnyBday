@@ -27,6 +27,11 @@ Voice-over works on Vercel via a serverless function (API key stays server-side)
 2. Add **Environment Variable:** `ELEVENLABS_API_KEY` = your ElevenLabs API key.
 3. Deploy. The `/api/tts` route will proxy to ElevenLabs.
 
+**Voice-over not working?**
+- Ensure `ELEVENLABS_API_KEY` is set in Vercel → Project → Settings → Environment Variables.
+- Redeploy after adding the env var.
+- Use the **🔊 Hear opening** / **🔊 Listen** buttons (browsers require a click to play audio).
+
 ---
 
 ## How it works
